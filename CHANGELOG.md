@@ -8,9 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Include pg_repack in the Docker image.
 - Add `oom-protect`, letting the non-root entrypoint lower its OOM score.
+- Include TimescaleDB in the Docker image.
 
 ### Changed
 - Removed Stolon.
+- Upgrade to PostgreSQL 18.7.
 
 ## [0.2.1] - 2019-01-22
 ### Fixed

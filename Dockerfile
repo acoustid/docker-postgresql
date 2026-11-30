@@ -82,6 +82,26 @@ RUN apt-get install -y --no-install-recommends libcap2-bin && \
     setcap cap_sys_resource,cap_dac_override+ep /usr/local/bin/oom-protect && \
     apt-get purge -y libcap2-bin
 
+# TimescaleDB, the community build from Timescale's own repository. The PGDG
+# package is the Apache-only build, which has no compression or retention
+# policies. Installed everywhere, loaded only where a cluster's Patroni config
+# puts it in shared_preload_libraries.
+ARG TIMESCALEDB_VERSION
+RUN curl -fsSL https://packagecloud.io/timescale/timescaledb/gpgkey -o /etc/apt/keyrings/timescaledb.asc && \
+    . /etc/os-release && \
+    echo "deb [signed-by=/etc/apt/keyrings/timescaledb.asc] https://packagecloud.io/timescale/timescaledb/debian/ $VERSION_CODENAME main" \
+        > /etc/apt/sources.list.d/timescaledb.list && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends \
+        "timescaledb-2-postgresql-$PG_MAJOR=$TIMESCALEDB_VERSION~*" \
+        "timescaledb-2-loader-postgresql-$PG_MAJOR=$TIMESCALEDB_VERSION~*" && \
+    # The package ships a library for every past release, for upgrading
+    # existing installs. Keep only the current one: ~5 MB instead of ~180 MB.
+    find /usr/lib/postgresql/$PG_MAJOR/lib -name 'timescaledb*-[0-9]*.so' \
+        ! -name "*-$TIMESCALEDB_VERSION.so" -delete && \
+    test -f /usr/lib/postgresql/$PG_MAJOR/lib/timescaledb-tsl-$TIMESCALEDB_VERSION.so && \
+    rm -rf /var/lib/apt/lists/*
+
 COPY setup_db.sh /docker-entrypoint-initdb.d/setup_db.sh
 
 COPY psql pg_dump pg_dumpall wal-g /usr/local/bin/
