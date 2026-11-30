@@ -87,6 +87,7 @@ RUN apt-get install -y --no-install-recommends libcap2-bin && \
 # policies. Installed everywhere, loaded only where a cluster's Patroni config
 # puts it in shared_preload_libraries.
 ARG TIMESCALEDB_VERSION
+ARG TIMESCALEDB_PREVIOUS_VERSION
 RUN curl -fsSL https://packagecloud.io/timescale/timescaledb/gpgkey -o /etc/apt/keyrings/timescaledb.asc && \
     . /etc/os-release && \
     echo "deb [signed-by=/etc/apt/keyrings/timescaledb.asc] https://packagecloud.io/timescale/timescaledb/debian/ $VERSION_CODENAME main" \
@@ -95,11 +96,17 @@ RUN curl -fsSL https://packagecloud.io/timescale/timescaledb/gpgkey -o /etc/apt/
     apt-get install -y --no-install-recommends \
         "timescaledb-2-postgresql-$PG_MAJOR=$TIMESCALEDB_VERSION~*" \
         "timescaledb-2-loader-postgresql-$PG_MAJOR=$TIMESCALEDB_VERSION~*" && \
-    # The package ships a library for every past release, for upgrading
-    # existing installs. Keep only the current one: ~5 MB instead of ~180 MB.
+    # The package ships a library for every past release. Keep the current one
+    # and the previous image's: a database still on the previous version loads
+    # that library until ALTER EXTENSION timescaledb UPDATE moves it on. So
+    # every database must be updated before the next version bump drops it.
     find /usr/lib/postgresql/$PG_MAJOR/lib -name 'timescaledb*-[0-9]*.so' \
-        ! -name "*-$TIMESCALEDB_VERSION.so" -delete && \
-    test -f /usr/lib/postgresql/$PG_MAJOR/lib/timescaledb-tsl-$TIMESCALEDB_VERSION.so && \
+        ! -name "*-$TIMESCALEDB_VERSION.so" \
+        ! -name "*-${TIMESCALEDB_PREVIOUS_VERSION:-none}.so" -delete && \
+    for v in $TIMESCALEDB_VERSION $TIMESCALEDB_PREVIOUS_VERSION; do \
+        test -f /usr/lib/postgresql/$PG_MAJOR/lib/timescaledb-$v.so && \
+        test -f /usr/lib/postgresql/$PG_MAJOR/lib/timescaledb-tsl-$v.so || exit 1; \
+    done && \
     rm -rf /var/lib/apt/lists/*
 
 COPY setup_db.sh /docker-entrypoint-initdb.d/setup_db.sh
