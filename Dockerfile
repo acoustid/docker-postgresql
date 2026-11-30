@@ -87,6 +87,8 @@ RUN apt-get install -y --no-install-recommends libcap2-bin && \
 # policies. Installed everywhere, loaded only where a cluster's Patroni config
 # puts it in shared_preload_libraries.
 ARG TIMESCALEDB_VERSION
+# The TimescaleDB version the previous image had (empty when none). When
+# bumping TIMESCALEDB_VERSION in versions.sh, set this to the old value.
 ARG TIMESCALEDB_PREVIOUS_VERSION
 RUN curl -fsSL https://packagecloud.io/timescale/timescaledb/gpgkey -o /etc/apt/keyrings/timescaledb.asc && \
     . /etc/os-release && \
