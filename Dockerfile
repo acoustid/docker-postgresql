@@ -62,6 +62,26 @@ RUN apt-get update && \
         postgresql-$PG_MAJOR-wal2json \
         postgresql-$PG_MAJOR-repack
 
+# oom-protect: util-linux's choom carrying CAP_SYS_RESOURCE as a file capability,
+# so the entrypoint (running as postgres, not root) can LOWER its own
+# oom_score_adj before starting Patroni. Kubernetes gives a Burstable pod an
+# adjustment near 1000, which puts postgres level with every stateless pod on the
+# node when the kernel picks an OOM victim; one killed backend means a crash
+# restart of the whole instance. Lowering needs CAP_SYS_RESOURCE, and a capability
+# added in the pod's securityContext reaches a non-root process only through a
+# file capability like this one. Group postgres only.
+#
+# cap_dac_override is needed as well: a process running with file capabilities
+# is non-dumpable, which makes its /proc entries root-owned, so without it the
+# helper cannot open the oom_score_adj file it is meant to write. Capabilities are
+# not passed on to any command it executes.
+RUN apt-get install -y --no-install-recommends libcap2-bin && \
+    cp /usr/bin/choom /usr/local/bin/oom-protect && \
+    chown root:postgres /usr/local/bin/oom-protect && \
+    chmod 0750 /usr/local/bin/oom-protect && \
+    setcap cap_sys_resource,cap_dac_override+ep /usr/local/bin/oom-protect && \
+    apt-get purge -y libcap2-bin
+
 COPY setup_db.sh /docker-entrypoint-initdb.d/setup_db.sh
 
 COPY psql pg_dump pg_dumpall wal-g /usr/local/bin/
