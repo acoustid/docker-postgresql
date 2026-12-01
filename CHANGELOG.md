@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Added
 - Include pg_repack in the Docker image.
+- Add `oom-protect`, letting the non-root entrypoint lower its OOM score.
 
 ### Changed
 - Removed Stolon.
